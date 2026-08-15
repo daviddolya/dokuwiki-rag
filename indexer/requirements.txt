@@ -1,0 +1,24 @@
+# Qdrant client
+qdrant-client==1.11.3
+
+# HTTP client (Ollama Embed API)
+httpx==0.27.2
+
+# Pydantic for data models
+pydantic==2.8.2
+pydantic-settings==2.4.0
+
+# Pandoc wrapper for parsing DokuWiki markup
+pypandoc==1.14
+
+# Token counting during chunking
+tiktoken==0.7.0
+
+# Structured logging
+structlog==24.4.0
+
+# Progress bar during indexing
+tqdm==4.66.4
+
+# Env
+python-dotenv==1.0.1

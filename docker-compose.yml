@@ -1,0 +1,133 @@
+services:
+  ollama:
+    image: ollama/ollama:0.17.5
+    container_name: rag-ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - OLLAMA_KEEP_ALIVE=24h
+      # 6 GB VRAM — keep the KV cache small
+      - OLLAMA_KV_CACHE_TYPE=q8_0
+      # Flash attention produces NaNs in bge-m3 embeddings (ollama#13572, since v0.13.5)
+      - OLLAMA_FLASH_ATTENTION=false
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:v1.15.2
+    container_name: rag-qdrant
+    volumes:
+      - qdrant_data:/qdrant/storage
+    ports:
+      - "6333:6333"   # REST API
+      - "6334:6334"   # gRPC
+    environment:
+      - QDRANT__SERVICE__GRPC_PORT=6334
+    healthcheck:
+      # no curl in the image, so use /dev/tcp
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/6333' 2>/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  rag-api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: rag-api
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      - QDRANT_HOST=qdrant
+      - QDRANT_PORT=6333
+      - OLLAMA_BASE_URL=http://ollama:11434
+    volumes:
+      - ./wiki-data:/wiki-data:ro
+      - ./prompts:/app/prompts:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    restart: unless-stopped
+    profiles:
+      - app
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: rag-frontend
+    ports:
+      - "8501:8501"
+    env_file:
+      - .env
+    environment:
+      - API_BASE_URL=http://rag-api:8000
+    depends_on:
+      - rag-api
+    restart: unless-stopped
+    profiles:
+      - app
+    
+  indexer:
+    build:
+      context: ./indexer
+      dockerfile: Dockerfile
+    container_name: rag-indexer
+    env_file:
+      - .env
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - QDRANT_HOST=qdrant
+      - PROMPTS_DIR=/app/prompts
+    volumes:
+      - ./wiki-data:/wiki-data:ro
+      - ./prompts:/app/prompts:ro
+    depends_on:
+      qdrant:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    profiles:
+      - indexer
+
+  dokuwiki:
+    image: dokuwiki/dokuwiki:stable
+    container_name: dokuwiki
+    environment:
+      - TZ=Europe/Moscow # set your own timezone
+    ports:
+      - "8080:8080" # host port on the left, container port on the right
+    volumes:
+      - ./wiki-data:/storage # important: wiki data is bind-mounted from the host
+    restart: unless-stopped
+    # On Windows/Docker Desktop permissions are usually handled automatically,
+    # but if you hit permission errors, comment out the line below:
+    user: "1000:1000"
+    profiles:
+      - app
+
+volumes:
+  ollama_data:
+  qdrant_data:

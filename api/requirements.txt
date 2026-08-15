@@ -1,0 +1,26 @@
+# Web framework
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+
+# Pydantic
+pydantic==2.8.2
+pydantic-settings==2.4.0
+
+# Qdrant client
+qdrant-client==1.11.3
+
+# HTTP client (Ollama API)
+httpx==0.27.2
+
+# Reranker (cross-encoder, runs on CPU)
+rerankers[transformers]==0.5.2
+sentence-transformers==3.4.1
+
+# Structured logging
+structlog==24.4.0
+
+# Docker SDK (controls the indexer container)
+docker==7.1.0
+
+# Env
+python-dotenv==1.0.1

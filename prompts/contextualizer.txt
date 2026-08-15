@@ -1,0 +1,6 @@
+Given: wiki page '{title}' from namespace '{namespace}'.
+Section: '{section_heading}'.
+Fragment text:
+{content}
+
+Write 1-2 sentences describing what this fragment is about and where it sits in the documentation. Do not restate the content — describe its context.
